@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Image Prompt Builder</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #1a1a2e;
+    color: #e8e8f0;
+    min-height: 100vh;
+    padding: 20px;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 1.8rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+    background: linear-gradient(135deg, #f7971e, #ffd200);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .subtitle {
+    text-align: center;
+    color: #8888aa;
+    font-size: 0.85rem;
+    margin-bottom: 24px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 16px;
+    max-width: 1400px;
+    margin: 0 auto 24px auto;
+  }
+
+  .card {
+    background: #16213e;
+    border: 1px solid #2a2a4a;
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .card h2 {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #f7971e;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .card h3 {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #8888aa;
+    margin: 10px 0 6px 0;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tag {
+    background: #0f3460;
+    color: #c8c8e8;
+    border: 1px solid #1e4a7a;
+    border-radius: 20px;
+    padding: 4px 11px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    user-select: none;
+    line-height: 1.4;
+  }
+
+  .tag:hover { background: #1e4a7a; color: #fff; }
+
+  .tag.selected {
+    background: #f7971e;
+    border-color: #ffd200;
+    color: #1a1a2e;
+    font-weight: 600;
+  }
+
+  .text-input {
+    width: 100%;
+    background: #0f3460;
+    border: 1px solid #1e4a7a;
+    border-radius: 8px;
+    color: #e8e8f0;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+    outline: none;
+    margin-top: 4px;
+    resize: vertical;
+  }
+
+  .text-input:focus { border-color: #f7971e; }
+  .text-input::placeholder { color: #4a4a6a; }
+
+  /* Prompt Output */
+  .prompt-area {
+    max-width: 1400px;
+    margin: 0 auto 24px auto;
+    background: #16213e;
+    border: 1px solid #f7971e44;
+    border-radius: 12px;
+    padding: 20px;
+    position: sticky;
+    bottom: 20px;
+    z-index: 10;
+    box-shadow: 0 8px 32px #00000066;
+  }
+
+  .prompt-area h2 {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #f7971e;
+    margin-bottom: 10px;
+  }
+
+  #promptOutput {
+    width: 100%;
+    min-height: 80px;
+    background: #0a0a1a;
+    border: 1px solid #2a2a4a;
+    border-radius: 8px;
+    color: #ffd200;
+    padding: 12px;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    resize: vertical;
+    outline: none;
+    font-family: inherit;
+  }
+
+  #promptOutput:focus { border-color: #f7971e; }
+
+  .prompt-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    padding: 8px 18px;
+    border-radius: 8px;
+    border: none;
+    font-size: 0.82rem;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.15s ease;
+  }
+
+  .btn-copy {
+    background: linear-gradient(135deg, #f7971e, #ffd200);
+    color: #1a1a2e;
+  }
+  .btn-copy:hover { opacity: 0.9; transform: translateY(-1px); }
+
+  .btn-clear {
+    background: #2a2a4a;
+    color: #e8e8f0;
+    border: 1px solid #3a3a5a;
+  }
+  .btn-clear:hover { background: #3a3a5a; }
+
+  .formula-hint {
+    font-size: 0.72rem;
+    color: #5a5a7a;
+    margin-top: 8px;
+    font-style: italic;
+  }
+
+  .copied-toast {
+    display: none;
+    background: #22c55e;
+    color: #fff;
+    padding: 8px 18px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    align-self: center;
+  }
+
+  .section-icon { font-size: 1rem; }
+
+  /* Multi-select hint */
+  .multi-hint {
+    font-size: 0.68rem;
+    color: #5a5a7a;
+    margin-bottom: 6px;
+  }
+</style>
+</head>
+<body>
+
+<h1>✦ Image Prompt Builder</h1>
+<p class="subtitle">Basierend auf dem Comprehensive Prompting Guide von Susanne Alles · CC BY-NC-ND</p>
+
+<div class="grid" id="mainGrid">
+
+  <!-- 1. Artistic Style -->
+  <div class="card">
+    <h2><span class="section-icon">🎨</span> 1. Artistic Style</h2>
+    <p class="multi-hint">Mehrfachauswahl möglich</p>
+    <div class="tags" id="style">
+      <span class="tag" data-field="style">Realistic / Photorealistic</span>
+      <span class="tag" data-field="style">Abstract</span>
+      <span class="tag" data-field="style">Impressionistic</span>
+      <span class="tag" data-field="style">Surrealistic</span>
+      <span class="tag" data-field="style">Cartoonish / Comic</span>
+      <span class="tag" data-field="style">Cubistic</span>
+      <span class="tag" data-field="style">Minimalistic</span>
+      <span class="tag" data-field="style">Gothic</span>
+      <span class="tag" data-field="style">Romantic</span>
+      <span class="tag" data-field="style">Baroque</span>
+      <span class="tag" data-field="style">Rococo</span>
+      <span class="tag" data-field="style">Neoclassical</span>
+      <span class="tag" data-field="style">Art Nouveau</span>
+      <span class="tag" data-field="style">Art Deco</span>
+    </div>
+  </div>
+
+  <!-- 2. Subject Matter -->
+  <div class="card">
+    <h2><span class="section-icon">🖼</span> 2. Subject Matter</h2>
+    <p class="multi-hint">Mehrfachauswahl möglich</p>
+    <div class="tags" id="subject">
+      <span class="tag" data-field="subject">Landscape</span>
+      <span class="tag" data-field="subject">Portrait</span>
+      <span class="tag" data-field="subject">Abstract</span>
+      <span class="tag" data-field="subject">Wildlife</span>
+      <span class="tag" data-field="subject">Cityscape</span>
+      <span class="tag" data-field="subject">Still Life</span>
+      <span class="tag" data-field="subject">Action</span>
+      <span class="tag" data-field="subject">Fantasy</span>
+      <span class="tag" data-field="subject">Historical</span>
+      <span class="tag" data-field="subject">Futuristic</span>
+      <span class="tag" data-field="subject">Dystopian</span>
+      <span class="tag" data-field="subject">Utopian</span>
+      <span class="tag" data-field="subject">Industrial</span>
+      <span class="tag" data-field="subject">Aquatic</span>
+    </div>
+    <h3>Subject Description</h3>
+    <textarea class="text-input" id="subjectText" rows="2" placeholder="Beschreibe dein Hauptmotiv genau, z.B. 'a young woman reading a book'…"></textarea>
+  </div>
+
+  <!-- 3. Elements -->
+  <div class="card">
+    <h2><span class="section-icon">🌿</span> 3. Elements</h2>
+    <h3>Natural</h3>
+    <div class="tags">
+      <span class="tag" data-field="elements">trees</span>
+      <span class="tag" data-field="elements">mountains</span>
+      <span class="tag" data-field="elements">rivers</span>
+      <span class="tag" data-field="elements">flowers</span>
+      <span class="tag" data-field="elements">clouds</span>
+      <span class="tag" data-field="elements">animals</span>
+      <span class="tag" data-field="elements">fog</span>
+      <span class="tag" data-field="elements">snow</span>
+    </div>
+    <h3>Man-made</h3>
+    <div class="tags">
+      <span class="tag" data-field="elements">buildings</span>
+      <span class="tag" data-field="elements">vehicles</span>
+      <span class="tag" data-field="elements">bridges</span>
+      <span class="tag" data-field="elements">boats</span>
+      <span class="tag" data-field="elements">towers</span>
+      <span class="tag" data-field="elements">monuments</span>
+      <span class="tag" data-field="elements">pathways</span>
+      <span class="tag" data-field="elements">electronics</span>
+    </div>
+    <h3>Custom Element</h3>
+    <input class="text-input" type="text" id="elementsText" placeholder="Weitere Elemente, z.B. 'neon signs, flying cars'…">
+  </div>
+
+  <!-- 4. Perspective -->
+  <div class="card">
+    <h2><span class="section-icon">📐</span> 4. Perspective</h2>
+    <p class="multi-hint">Eine Auswahl empfohlen</p>
+    <div class="tags" id="perspective">
+      <span class="tag" data-field="perspective">Aerial view</span>
+      <span class="tag" data-field="perspective">Eye-level</span>
+      <span class="tag" data-field="perspective">Low angle</span>
+      <span class="tag" data-field="perspective">High angle</span>
+      <span class="tag" data-field="perspective">Fish-eye</span>
+      <span class="tag" data-field="perspective">Panoramic</span>
+      <span class="tag" data-field="perspective">Isometric</span>
+      <span class="tag" data-field="perspective">Over-the-shoulder</span>
+      <span class="tag" data-field="perspective">Cross-section</span>
+      <span class="tag" data-field="perspective">Bird's-eye</span>
+      <span class="tag" data-field="perspective">Worm's-eye</span>
+      <span class="tag" data-field="perspective">Dutch angle</span>
+      <span class="tag" data-field="perspective">Three-point perspective</span>
+      <span class="tag" data-field="perspective">Atmospheric perspective</span>
+    </div>
+  </div>
+
+  <!-- 5. Scene Setting -->
+  <div class="card">
+    <h2><span class="section-icon">🌍</span> 5. Scene Setting</h2>
+    <p class="multi-hint">Mehrfachauswahl möglich</p>
+    <div class="tags" id="scene">
+      <span class="tag" data-field="scene">Outdoor</span>
+      <span class="tag" data-field="scene">Indoor</span>
+      <span class="tag" data-field="scene">Urban</span>
+      <span class="tag" data-field="scene">Rural</span>
+      <span class="tag" data-field="scene">Coastal</span>
+      <span class="tag" data-field="scene">Mountainous</span>
+      <span class="tag" data-field="scene">Desert</span>
+      <span class="tag" data-field="scene">Forest</span>
+      <span class="tag" data-field="scene">Jungle</span>
+      <span class="tag" data-field="scene">Underwater</span>
+      <span class="tag" data-field="scene">Aerial</span>
+      <span class="tag" data-field="scene">Subterranean</span>
+      <span class="tag" data-field="scene">Extraterrestrial</span>
+      <span class="tag" data-field="scene">Fantasy world</span>
+      <span class="tag" data-field="scene">Futuristic city</span>
+    </div>
+  </div>
+
+  <!-- 6. Lighting -->
+  <div class="card">
+    <h2><span class="section-icon">💡</span> 6. Lighting</h2>
+    <h3>Direction</h3>
+    <div class="tags">
+      <span class="tag" data-field="lightDir">top-down lighting</span>
+      <span class="tag" data-field="lightDir">bottom-up lighting</span>
+      <span class="tag" data-field="lightDir">side lighting</span>
+      <span class="tag" data-field="lightDir">frontal lighting</span>
+      <span class="tag" data-field="lightDir">backlighting</span>
+      <span class="tag" data-field="lightDir">cross lighting</span>
+      <span class="tag" data-field="lightDir">diffused lighting</span>
+      <span class="tag" data-field="lightDir">Rembrandt lighting</span>
+      <span class="tag" data-field="lightDir">split lighting</span>
+      <span class="tag" data-field="lightDir">loop lighting</span>
+    </div>
+    <h3>Intensity</h3>
+    <div class="tags">
+      <span class="tag" data-field="lightInt">soft light</span>
+      <span class="tag" data-field="lightInt">harsh light</span>
+      <span class="tag" data-field="lightInt">dramatic light</span>
+      <span class="tag" data-field="lightInt">glowing light</span>
+      <span class="tag" data-field="lightInt">shimmering light</span>
+      <span class="tag" data-field="lightInt">radiant light</span>
+      <span class="tag" data-field="lightInt">subdued light</span>
+      <span class="tag" data-field="lightInt">filtered light</span>
+    </div>
+    <h3>Light Color</h3>
+    <div class="tags">
+      <span class="tag" data-field="lightColor">warm light</span>
+      <span class="tag" data-field="lightColor">cool light</span>
+      <span class="tag" data-field="lightColor">amber light</span>
+      <span class="tag" data-field="lightColor">blue light</span>
+      <span class="tag" data-field="lightColor">golden light</span>
+      <span class="tag" data-field="lightColor">sepia tones</span>
+      <span class="tag" data-field="lightColor">magenta light</span>
+      <span class="tag" data-field="lightColor">teal light</span>
+    </div>
+  </div>
+
+  <!-- 7. Color Palette -->
+  <div class="card">
+    <h2><span class="section-icon">🎨</span> 7. Color Palette</h2>
+    <h3>Dominant Color</h3>
+    <div class="tags">
+      <span class="tag" data-field="colorDom">blue</span>
+      <span class="tag" data-field="colorDom">red</span>
+      <span class="tag" data-field="colorDom">green</span>
+      <span class="tag" data-field="colorDom">yellow</span>
+      <span class="tag" data-field="colorDom">orange</span>
+      <span class="tag" data-field="colorDom">purple</span>
+      <span class="tag" data-field="colorDom">pink</span>
+      <span class="tag" data-field="colorDom">brown</span>
+      <span class="tag" data-field="colorDom">black</span>
+      <span class="tag" data-field="colorDom">white</span>
+      <span class="tag" data-field="colorDom">gold</span>
+      <span class="tag" data-field="colorDom">silver</span>
+      <span class="tag" data-field="colorDom">teal</span>
+      <span class="tag" data-field="colorDom">beige</span>
+    </div>
+    <h3>Accent Color</h3>
+    <div class="tags">
+      <span class="tag" data-field="colorAcc">gold accents</span>
+      <span class="tag" data-field="colorAcc">silver accents</span>
+      <span class="tag" data-field="colorAcc">white accents</span>
+      <span class="tag" data-field="colorAcc">black accents</span>
+      <span class="tag" data-field="colorAcc">red accents</span>
+      <span class="tag" data-field="colorAcc">teal accents</span>
+      <span class="tag" data-field="colorAcc">maroon accents</span>
+    </div>
+    <h3>Mood</h3>
+    <div class="tags">
+      <span class="tag" data-field="colorMood">vibrant mood</span>
+      <span class="tag" data-field="colorMood">muted mood</span>
+      <span class="tag" data-field="colorMood">dark mood</span>
+      <span class="tag" data-field="colorMood">bright mood</span>
+      <span class="tag" data-field="colorMood">pastel mood</span>
+      <span class="tag" data-field="colorMood">monochrome mood</span>
+      <span class="tag" data-field="colorMood">earthy mood</span>
+      <span class="tag" data-field="colorMood">metallic mood</span>
+    </div>
+    <h3>Tone</h3>
+    <div class="tags">
+      <span class="tag" data-field="tone">saturated</span>
+      <span class="tag" data-field="tone">desaturated</span>
+      <span class="tag" data-field="tone">high contrast</span>
+      <span class="tag" data-field="tone">complementary colors</span>
+      <span class="tag" data-field="tone">analogous colors</span>
+      <span class="tag" data-field="tone">triadic colors</span>
+      <span class="tag" data-field="tone">monochromatic</span>
+    </div>
+  </div>
+
+  <!-- 8. Special Instructions / Edits -->
+  <div class="card">
+    <h2><span class="section-icon">✏️</span> 8. Special Instructions / Edits</h2>
+    <h3>Editing Actions</h3>
+    <div class="tags">
+      <span class="tag" data-field="edits">add rain and wet reflections</span>
+      <span class="tag" data-field="edits">add vintage texture overlay</span>
+      <span class="tag" data-field="edits">outpaint to expand scene</span>
+      <span class="tag" data-field="edits">blend horizon with sky</span>
+      <span class="tag" data-field="edits">add leading lines</span>
+      <span class="tag" data-field="edits">center the main subject</span>
+      <span class="tag" data-field="edits">add depth of field blur</span>
+      <span class="tag" data-field="edits">add lens flare</span>
+      <span class="tag" data-field="edits">add cinematic widescreen crop</span>
+      <span class="tag" data-field="edits">highly detailed, 8K resolution</span>
+    </div>
+    <h3>Custom Instructions</h3>
+    <textarea class="text-input" id="editsText" rows="2" placeholder="Eigene Anweisungen, z.B. 'remove people, add stars, make sky dramatic'…"></textarea>
+  </div>
+
+</div>
+
+<!-- Prompt Output (sticky) -->
+<div class="prompt-area" id="promptArea">
+  <h2>✦ Generated Prompt</h2>
+  <textarea id="promptOutput" readonly placeholder="Wähle Optionen oben aus — der Prompt erscheint hier automatisch…"></textarea>
+  <p class="formula-hint">Formel: [Subject] + [Elements] + [Style] + [Perspective] + [Scene] + [Lighting] + [Color Palette] + [Mood/Tone] + [Special Instructions]</p>
+  <div class="prompt-actions">
+    <button class="btn-copy" onclick="copyPrompt()">📋 Prompt kopieren</button>
+    <button class="btn-clear" onclick="clearAll()">✕ Alles zurücksetzen</button>
+    <span class="copied-toast" id="copiedToast">✓ Kopiert!</span>
+  </div>
+</div>
+
+<script>
+  // State: maps field -> Set of selected values
+  const state = {};
+
+  // Single-select fields
+  const singleSelect = new Set(['perspective']);
+
+  function getField(tag) {
+    return tag.dataset.field;
+  }
+
+  document.querySelectorAll('.tag').forEach(tag => {
+    tag.addEventListener('click', () => {
+      const field = getField(tag);
+      if (!state[field]) state[field] = new Set();
+
+      if (singleSelect.has(field)) {
+        // Deselect all in this group first
+        document.querySelectorAll(`.tag[data-field="${field}"]`).forEach(t => t.classList.remove('selected'));
+        if (state[field].has(tag.textContent)) {
+          state[field].clear();
+        } else {
+          state[field].clear();
+          state[field].add(tag.textContent);
+          tag.classList.add('selected');
+        }
+      } else {
+        if (tag.classList.contains('selected')) {
+          tag.classList.remove('selected');
+          state[field].delete(tag.textContent);
+        } else {
+          tag.classList.add('selected');
+          state[field].add(tag.textContent);
+        }
+      }
+      buildPrompt();
+    });
+  });
+
+  // Also rebuild on text input changes
+  ['subjectText', 'elementsText', 'editsText'].forEach(id => {
+    document.getElementById(id).addEventListener('input', buildPrompt);
+  });
+
+  function buildPrompt() {
+    const parts = [];
+
+    // Subject description (free text first)
+    const subjectText = document.getElementById('subjectText').value.trim();
+    const subjectTags = [...(state['subject'] || [])];
+    if (subjectText) parts.push(subjectText);
+    else if (subjectTags.length) parts.push(subjectTags.join(', ') + ' scene');
+
+    // Elements (tags + free text)
+    const elementTags = [...(state['elements'] || [])];
+    const elementsText = document.getElementById('elementsText').value.trim();
+    const allElements = [...elementTags, ...(elementsText ? [elementsText] : [])];
+    if (allElements.length) parts.push('with ' + allElements.join(', '));
+
+    // Style
+    const styles = [...(state['style'] || [])];
+    if (styles.length) parts.push('in ' + styles.join(' and ') + ' style');
+
+    // Perspective
+    const persp = [...(state['perspective'] || [])];
+    if (persp.length) parts.push(persp[0]);
+
+    // Scene setting
+    const scene = [...(state['scene'] || [])];
+    if (scene.length) parts.push(scene.join(', ') + ' setting');
+
+    // Lighting
+    const lightDir = [...(state['lightDir'] || [])];
+    const lightInt = [...(state['lightInt'] || [])];
+    const lightColor = [...(state['lightColor'] || [])];
+    const lightParts = [...lightDir, ...lightInt, ...lightColor];
+    if (lightParts.length) parts.push(lightParts.join(', '));
+
+    // Color palette
+    const colorDom = [...(state['colorDom'] || [])];
+    const colorAcc = [...(state['colorAcc'] || [])];
+    if (colorDom.length || colorAcc.length) {
+      const colorParts = [];
+      if (colorDom.length) colorParts.push('dominant ' + colorDom.join(' and ') + ' colors');
+      if (colorAcc.length) colorParts.push(colorAcc.join(' and '));
+      parts.push(colorParts.join(', '));
+    }
+
+    // Mood + Tone
+    const mood = [...(state['colorMood'] || [])];
+    const tone = [...(state['tone'] || [])];
+    const moodTone = [...mood, ...tone];
+    if (moodTone.length) parts.push(moodTone.join(', '));
+
+    // Special instructions / edits
+    const editTags = [...(state['edits'] || [])];
+    const editsText = document.getElementById('editsText').value.trim();
+    const allEdits = [...editTags, ...(editsText ? [editsText] : [])];
+    if (allEdits.length) parts.push(allEdits.join(', '));
+
+    const prompt = parts.join(', ');
+    document.getElementById('promptOutput').value = prompt;
+  }
+
+  function copyPrompt() {
+    const output = document.getElementById('promptOutput');
+    const text = output.value;
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => {
+      const toast = document.getElementById('copiedToast');
+      toast.style.display = 'inline-block';
+      setTimeout(() => { toast.style.display = 'none'; }, 2000);
+    });
+  }
+
+  function clearAll() {
+    // Clear state
+    Object.keys(state).forEach(k => state[k].clear());
+    // Deselect all tags
+    document.querySelectorAll('.tag.selected').forEach(t => t.classList.remove('selected'));
+    // Clear text inputs
+    ['subjectText', 'elementsText', 'editsText'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+    document.getElementById('promptOutput').value = '';
+  }
+</script>
+</body>
+</html>
